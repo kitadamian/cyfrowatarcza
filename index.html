@@ -1,0 +1,641 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Cyfrowa Tarcza – gra o dezinformacji, cyberbezpieczeństwie i AI</title>
+  <style>
+    /* ---------- ZMIENNE MOTYWU ---------- */
+    :root {
+      --bg: #f4f7fb;
+      --surface: #ffffff;
+      --text: #1a1f2b;
+      --text-secondary: #4a5568;
+      --primary: #1a56db;
+      --primary-text: #ffffff;
+      --success: #0e9f6e;
+      --danger: #e02424;
+      --border: #d1d5db;
+      --shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+      --radius: 16px;
+      --focus-ring: 0 0 0 4px rgba(26, 86, 219, 0.4);
+    }
+    [data-theme="dark"] {
+      --bg: #111827;
+      --surface: #1f2937;
+      --text: #f9fafb;
+      --text-secondary: #9ca3af;
+      --primary: #3b82f6;
+      --primary-text: #ffffff;
+      --success: #34d399;
+      --danger: #f87171;
+      --border: #374151;
+      --shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+      --focus-ring: 0 0 0 4px rgba(59, 130, 246, 0.5);
+    }
+    /* ---------- RESET I PODSTAWY ---------- */
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { font-size: 100%; }
+    body {
+      font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 16px;
+      transition: background 0.3s, color 0.3s;
+    }
+    /* ---------- UKŁAD ---------- */
+    .app {
+      width: 100%;
+      max-width: 720px;
+      background: var(--surface);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 24px;
+      margin: 16px 0;
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+    h1 { font-size: 1.8rem; color: var(--primary); }
+    .controls { display: flex; gap: 8px; flex-wrap: wrap; }
+    .control-btn {
+      background: var(--surface);
+      border: 2px solid var(--border);
+      border-radius: 50px;
+      padding: 8px 16px;
+      font-size: 1rem;
+      cursor: pointer;
+      color: var(--text);
+      transition: all 0.2s;
+      min-height: 44px;
+      min-width: 44px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .control-btn:hover, .control-btn:focus-visible {
+      border-color: var(--primary);
+      outline: none;
+      box-shadow: var(--focus-ring);
+    }
+    /* ---------- SCENA ---------- */
+    .scene {
+      display: none;
+      animation: fadeIn 0.3s ease;
+    }
+    .scene.active { display: block; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+    .card {
+      background: var(--bg);
+      border: 2px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      margin-bottom: 20px;
+    }
+    .card-header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 12px;
+      font-weight: 600;
+      color: var(--text-secondary);
+    }
+    .badge {
+      background: var(--primary);
+      color: var(--primary-text);
+      border-radius: 8px;
+      padding: 4px 10px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      text-transform: uppercase;
+    }
+    .content { font-size: 1.15rem; margin-bottom: 20px; }
+    .content p { margin-bottom: 12px; }
+    .content .meta { font-size: 0.9rem; color: var(--text-secondary); font-style: italic; }
+    /* ---------- PRZYCISKI AKCJI ---------- */
+    .actions { display: flex; flex-direction: column; gap: 12px; }
+    .action-btn {
+      padding: 18px 20px;
+      border-radius: var(--radius);
+      border: 3px solid transparent;
+      font-size: 1.2rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s;
+      text-align: left;
+      min-height: 60px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      background: var(--bg);
+      color: var(--text);
+      border-color: var(--border);
+    }
+    .action-btn:hover, .action-btn:focus-visible {
+      border-color: var(--primary);
+      outline: none;
+      box-shadow: var(--focus-ring);
+    }
+    .action-btn.correct {
+      border-color: var(--success);
+      background: color-mix(in srgb, var(--success) 10%, var(--surface));
+    }
+    .action-btn.wrong {
+      border-color: var(--danger);
+      background: color-mix(in srgb, var(--danger) 10%, var(--surface));
+    }
+    .action-btn:disabled { opacity: 0.7; cursor: default; }
+    /* ---------- INFORMACJA ZWROTNA ---------- */
+    .feedback {
+      margin-top: 20px;
+      padding: 16px;
+      border-radius: var(--radius);
+      font-size: 1.05rem;
+      display: none;
+    }
+    .feedback.show { display: block; }
+    .feedback.correct { background: color-mix(in srgb, var(--success) 15%, var(--surface)); border-left: 6px solid var(--success); }
+    .feedback.wrong { background: color-mix(in srgb, var(--danger) 15%, var(--surface)); border-left: 6px solid var(--danger); }
+    .feedback .next-btn {
+      margin-top: 12px;
+      padding: 14px 24px;
+      background: var(--primary);
+      color: var(--primary-text);
+      border: none;
+      border-radius: var(--radius);
+      font-size: 1.1rem;
+      font-weight: 600;
+      cursor: pointer;
+      min-height: 48px;
+    }
+    /* ---------- EKRAN STARTOWY / KOŃCOWY ---------- */
+    .start-screen, .end-screen { text-align: center; padding: 20px 0; }
+    .start-screen p, .end-screen p { font-size: 1.15rem; margin-bottom: 20px; color: var(--text-secondary); }
+    .big-btn {
+      padding: 20px 40px;
+      font-size: 1.3rem;
+      font-weight: 700;
+      background: var(--primary);
+      color: var(--primary-text);
+      border: none;
+      border-radius: var(--radius);
+      cursor: pointer;
+      min-height: 64px;
+    }
+    .big-btn:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+    .score-box { font-size: 2.5rem; font-weight: 800; color: var(--primary); margin: 20px 0; }
+    /* ---------- STOPKA ---------- */
+    footer {
+      margin-top: 20px;
+      text-align: center;
+      font-size: 0.9rem;
+      color: var(--text-secondary);
+      padding: 12px;
+    }
+    footer a { color: var(--primary); }
+    /* ---------- RESPONSYWNOŚĆ ---------- */
+    @media (max-width: 480px) {
+      html { font-size: 90%; }
+      .app { padding: 16px; }
+      .action-btn { font-size: 1.05rem; padding: 16px; }
+      h1 { font-size: 1.4rem; }
+    }
+    /* ---------- PREFERENCJE RUCHU ---------- */
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <h1>🛡️ Cyfrowa Tarcza</h1>
+      <div class="controls">
+        <button class="control-btn" id="themeToggle" aria-label="Przełącz tryb ciemny">🌙</button>
+        <button class="control-btn" id="musicToggle" aria-label="Włącz lub wyłącz muzykę">🔊</button>
+      </div>
+    </header>
+
+    <main id="game">
+      <!-- EKRAN STARTOWY -->
+      <section class="scene active" id="scene-start">
+        <div class="start-screen">
+          <h2>Naucz się rozpoznawać dezinformację, phishing i deepfake’i</h2>
+          <p>
+            Ta gra pomoże Ci bezpieczniej poruszać się w internecie. W każdej rundzie zobaczysz materiał
+            i zdecydujesz, czy jest wiarygodny, czy zmanipulowany. Po każdej odpowiedzi dowiesz się,
+            na co uważać. Wszystkie wyjaśnienia opierają się na oficjalnych źródłach NASK, CERT Polska,
+            Ministerstwa Cyfryzacji oraz AI Act.
+          </p>
+          <p><strong>10 rund. Bez presji czasu. Możesz wracać do wyjaśnień.</strong></p>
+          <button class="big-btn" id="startBtn">Rozpocznij grę</button>
+        </div>
+      </section>
+
+      <!-- EKRAN GRY -->
+      <section class="scene" id="scene-game">
+        <div class="card">
+          <div class="card-header">
+            <span class="badge" id="roundBadge">Runda 1 / 10</span>
+            <span id="scoreDisplay">Punkty: 0</span>
+          </div>
+          <div class="content" id="scenarioContent"></div>
+          <div class="actions" id="actionsContainer"></div>
+        </div>
+        <div class="feedback" id="feedbackBox" aria-live="polite"></div>
+      </section>
+
+      <!-- EKRAN KOŃCOWY -->
+      <section class="scene" id="scene-end">
+        <div class="end-screen">
+          <h2>Koniec gry!</h2>
+          <div class="score-box" id="finalScore">0 / 10</div>
+          <p id="finalMessage"></p>
+          <button class="big-btn" id="restartBtn">Zagraj ponownie</button>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <p>Autor gry: <strong>Damian Kita</strong> – <a href="https://linktr.ee/kitadamian" target="_blank" rel="noopener">https://linktr.ee/kitadamian</a></p>
+      <p>Treści edukacyjne na podstawie oficjalnych źródeł: NASK, CERT Polska, Ministerstwo Cyfryzacji, OECD, AI Act (UE).</p>
+    </footer>
+  </div>
+
+  <script>
+    (function() {
+      'use strict';
+
+      // ==================== DANE SCENARIUSZY ====================
+      // Każdy scenariusz oparty na oficjalnych wytycznych (NASK, gov.pl, CERT Polska, OECD, AI Act).
+      const scenarios = [
+        {
+          id: 0,
+          type: 'email',
+          header: 'E-mail rzekomo od banku',
+          content: `
+            <p><strong>Temat:</strong> PILNE: Twoje konto zostało zablokowane!</p>
+            <p>Szanowny Kliencie,</p>
+            <p>Wykryliśmy podejrzaną aktywność na Twoim koncie. Aby uniknąć trwałej blokady, natychmiast
+            zaloguj się przez poniższy link i potwierdź swoje dane.</p>
+            <p class="meta">Nadawca: security@bank-pl.com (adres może być fałszywy – zwróć uwagę na domenę)</p>
+          `,
+          correct: 'fake',
+          explanation: 'To klasyczny phishing. Cyberprzestępcy podszywają się pod banki i wzbudzają presję („pilne”, „blokada”). Prawdziwy bank nigdy nie prosi o zalogowanie się przez link w e-mailu. Zawsze sprawdzaj adres nadawcy i wchodź na stronę banku bezpośrednio, wpisując adres ręcznie. Źródło: NASK/CERT Polska – „Zanim klikniesz – zastanów się”.'
+        },
+        {
+          id: 1,
+          type: 'post',
+          header: 'Post w mediach społecznościowych',
+          content: `
+            <p><strong>„To skandal! Rząd ukrywa prawdę o szczepionkach. Lekarze zarabiają na każdym zastrzyku. Udostępnij, zanim usuną!”</strong></p>
+            <p class="meta">Post udostępniony 500 razy, bez podania źródła.</p>
+          `,
+          correct: 'fake',
+          explanation: 'To dezinformacja medyczna. Brak wiarygodnego źródła, silne emocje (oburzenie, strach) i wezwanie do szybkiego udostępnienia to typowe techniki manipulacji. Zgodnie z raportem NASK „Paradoks spiskowy” (2026) podatność na dezinformację zależy m.in. od wiedzy faktograficznej i krytycznego podejścia, a nie od wieku. Zawsze sprawdzaj, kto jest autorem i czy informacja pochodzi z oficjalnego źródła (np. WHO, GIS).'
+        },
+        {
+          id: 2,
+          type: 'video',
+          header: 'Nagranie wideo',
+          content: `
+            <p><strong>„Deepfake: znany polityk rzekomo wzywa do niepokojów społecznych.”</strong></p>
+            <p>Nagranie wygląda realistycznie, ale usta nie do końca synchronizują się z dźwiękiem. W tle słychać
+            dziwne artefakty.</p>
+            <p class="meta">Źródło: nieznane konto w mediach społecznościowych, udostępnione 10 tysięcy razy.</p>
+          `,
+          correct: 'fake',
+          explanation: 'To deepfake – syntetyczne media wygenerowane przez AI. Zgodnie z raportem OECD (2025) liczba incydentów związanych z syntetycznymi mediami wzrosła 2,5-krotnie w latach 2022–2025. AI Act (UE) definiuje deepfake jako treść wygenerowaną lub zmanipulowaną przez AI, która może zostać odebrana jako autentyczna. Zawsze sprawdzaj, czy nagranie pochodzi z zaufanego źródła i czy nie ma widocznych artefaktów.'
+        },
+        {
+          id: 3,
+          type: 'sms',
+          header: 'SMS rzekomo od firmy kurierskiej',
+          content: `
+            <p><strong>„Twoja paczka czeka na opłatę celną. Zapłać 4,99 zł tutaj: [link]”</strong></p>
+            <p class="meta">Numer nadawcy: +48 123 456 789 (nieznany)</p>
+          `,
+          correct: 'fake',
+          explanation: 'To phishing SMS-owy (smishing). Oszuści podszywają się pod firmy kurierskie i proszą o drobną opłatę, aby wyłudzić dane karty płatniczej. Prawdziwe firmy kurierskie nie wysyłają linków do płatności w SMS-ach bez wcześniejszego zamówienia. Źródło: CERT Polska – „Cyberbezpieczeństwo – typowe zagrożenia”.'
+        },
+        {
+          id: 4,
+          type: 'article',
+          header: 'Artykuł na portalu informacyjnym',
+          content: `
+            <p><strong>„Nowe badanie: picie kawy wydłuża życie o 10 lat”</strong></p>
+            <p>Autor powołuje się na „badanie naukowe”, ale nie podaje nazwy czasopisma ani autorów. Artykuł
+            zawiera reklamę suplementu diety.</p>
+            <p class="meta">Portal: „ZdrowieDlaWszystkich.com” – strona bez redakcji i danych kontaktowych.</p>
+          `,
+          correct: 'fake',
+          explanation: 'To dezinformacja oparta na manipulacji źródłem. Autor powołuje się na nieistniejące lub nieweryfikowalne badanie, a treść jest powiązana z reklamą produktu. Zgodnie z wytycznymi Ministerstwa Cyfryzacji („Dezinformacja – jak ją rozpoznać i gdzie zgłosić?”) należy sprawdzić, kto jest autorem, czy istnieje redakcja i czy informacja jest potwierdzona przez niezależne źródła.'
+        },
+        {
+          id: 5,
+          type: 'email',
+          header: 'E-mail rzekomo od urzędu skarbowego',
+          content: `
+            <p><strong>„Twój zwrot podatku został wstrzymany. Kliknij, aby potwierdzić dane.”</strong></p>
+            <p>Wiadomość zawiera link do strony logowania, która wygląda podobnie do oficjalnej strony
+            podatki.gov.pl, ale adres w pasku przeglądarki to „podatki-gov-pl.xyz”.</p>
+          `,
+          correct: 'fake',
+          explanation: 'To phishing z fałszywą domeną. Oszuści wykorzystują zaufanie do instytucji publicznych. Zawsze sprawdzaj dokładny adres URL – oficjalne strony rządowe kończą się na .gov.pl. Źródło: NASK – „Zanim klikniesz – zastanów się” oraz gov.pl.'
+        },
+        {
+          id: 6,
+          type: 'post',
+          header: 'Post na forum',
+          content: `
+            <p><strong>„Mam 70 lat i nigdy nie dałem się oszukać. Wystarczy zdrowy rozsądek, a nie żadne
+            aplikacje.”</strong></p>
+            <p class="meta">Post w wątku o bezpieczeństwie seniorów.</p>
+          `,
+          correct: 'real',
+          explanation: 'To wypowiedź, która może być autentyczna. Badania NASK („Paradoks spiskowy”, 2026) pokazują, że osoby starsze (60+) wykazują najwyższą odporność na narracje spiskowe, a kluczowym czynnikiem ochronnym jest wiedza faktograficzna i krytyczne myślenie, a nie wiek. Zdrowy rozsądek to ważna część cyberhigieny, choć warto łączyć go z narzędziami technicznymi (2FA, menedżer haseł).'
+        },
+        {
+          id: 7,
+          type: 'audio',
+          header: 'Nagranie audio',
+          content: `
+            <p><strong>„Słyszysz głos swojego wnuka, który prosi o pilny przelew.”</strong></p>
+            <p>Głos brzmi bardzo podobnie, ale w tle słychać dziwne szumy. Numer telefonu jest nieznany,
+            a rozmówca nalega na szybką reakcję.</p>
+          `,
+          correct: 'fake',
+          explanation: 'To potencjalny deepfake audio (vishing). Oszuści coraz częściej wykorzystują generatywną AI do naśladowania głosów bliskich. Zgodnie z raportem OECD (2025) syntetyczne media (w tym głos) są jednym z najszybciej rosnących zagrożeń. W razie wątpliwości rozłącz się i zadzwoń do bliskiej osoby na znany Ci numer.'
+        },
+        {
+          id: 8,
+          type: 'website',
+          header: 'Strona internetowa',
+          content: `
+            <p><strong>„Sklep z elektroniką – promocja: iPhone za 999 zł.”</strong></p>
+            <p>Strona wygląda profesjonalnie, ale nie ma danych firmy, regulaminu ani możliwości kontaktu.
+            Płatność można wykonać tylko przelewem tradycyjnym.</p>
+            <p class="meta">Adres: „super-okazje-electronics.pl”</p>
+          `,
+          correct: 'fake',
+          explanation: 'To fałszywy sklep internetowy. Brak danych firmy, nierealnie niska cena i brak bezpiecznych metod płatności to typowe sygnały ostrzegawcze. Zgodnie z wytycznymi NASK i CERT Polska zawsze sprawdzaj dane rejestrowe sprzedawcy i korzystaj z zaufanych platform zakupowych.'
+        },
+        {
+          id: 9,
+          type: 'article',
+          header: 'Komunikat oficjalny',
+          content: `
+            <p><strong>„NASK ostrzega przed nową kampanią phishingową podszywającą się pod Netflix.”</strong></p>
+            <p>Komunikat został opublikowany na stronie nask.pl i zawiera opis metody oraz zalecenia
+            bezpieczeństwa.</p>
+          `,
+          correct: 'real',
+          explanation: 'To wiarygodny komunikat. Pochodzi z oficjalnej strony NASK (Państwowego Instytutu Badawczego) i zawiera konkretne, weryfikowalne informacje oraz zalecenia. Zgodnie z zasadą „sprawdź źródło” – domena nask.pl jest oficjalna, a treść ma charakter ostrzegawczy, a nie sensacyjny.'
+        }
+      ];
+
+      // ==================== STAN GRY ====================
+      let currentRound = 0;
+      let score = 0;
+      let answered = false;
+      let musicOn = true;
+      let audioCtx = null;
+      let musicSource = null;
+      let musicGain = null;
+
+      // ==================== ELEMENTY DOM ====================
+      const scenes = {
+        start: document.getElementById('scene-start'),
+        game: document.getElementById('scene-game'),
+        end: document.getElementById('scene-end')
+      };
+      const roundBadge = document.getElementById('roundBadge');
+      const scoreDisplay = document.getElementById('scoreDisplay');
+      const scenarioContent = document.getElementById('scenarioContent');
+      const actionsContainer = document.getElementById('actionsContainer');
+      const feedbackBox = document.getElementById('feedbackBox');
+      const finalScore = document.getElementById('finalScore');
+      const finalMessage = document.getElementById('finalMessage');
+      const themeToggle = document.getElementById('themeToggle');
+      const musicToggle = document.getElementById('musicToggle');
+
+      // ==================== PRZEŁĄCZANIE SCEN ====================
+      function showScene(name) {
+        Object.values(scenes).forEach(s => s.classList.remove('active'));
+        scenes[name].classList.add('active');
+      }
+
+      // ==================== TRYB CIEMNY ====================
+      function initTheme() {
+        const saved = localStorage.getItem('theme');
+        if (saved === 'dark' || (!saved && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+          document.documentElement.setAttribute('data-theme', 'dark');
+          themeToggle.textContent = '☀️';
+        } else {
+          document.documentElement.setAttribute('data-theme', 'light');
+          themeToggle.textContent = '🌙';
+        }
+      }
+      function toggleTheme() {
+        const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+        if (isDark) {
+          document.documentElement.setAttribute('data-theme', 'light');
+          themeToggle.textContent = '🌙';
+          localStorage.setItem('theme', 'light');
+        } else {
+          document.documentElement.setAttribute('data-theme', 'dark');
+          themeToggle.textContent = '☀️';
+          localStorage.setItem('theme', 'dark');
+        }
+      }
+
+      // ==================== AUDIO (MUZYKA I EFEKTY) ====================
+      function initAudio() {
+        if (!audioCtx) {
+          audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        }
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+      }
+
+      // Prosta melodia w tle (generowana proceduralnie, bez zewnętrznych plików)
+      function startMusic() {
+        if (!audioCtx || !musicOn) return;
+        stopMusic();
+        musicGain = audioCtx.createGain();
+        musicGain.gain.value = 0.06; // cicho, aby nie przeszkadzać
+        musicGain.connect(audioCtx.destination);
+        // Prosta sekwencja akordów
+        const notes = [261.63, 329.63, 392.00, 523.25]; // C, E, G, C
+        let index = 0;
+        function playNote() {
+          if (!musicOn || !audioCtx) return;
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = 'sine';
+          osc.frequency.value = notes[index % notes.length];
+          gain.gain.setValueAtTime(0.1, audioCtx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 1.5);
+          osc.connect(gain);
+          gain.connect(musicGain);
+          osc.start();
+          osc.stop(audioCtx.currentTime + 1.5);
+          index++;
+          setTimeout(playNote, 1600);
+        }
+        playNote();
+      }
+      function stopMusic() {
+        if (musicGain) {
+          try { musicGain.disconnect(); } catch (e) {}
+          musicGain = null;
+        }
+      }
+      function toggleMusic() {
+        musicOn = !musicOn;
+        musicToggle.textContent = musicOn ? '🔊' : '🔇';
+        musicToggle.setAttribute('aria-label', musicOn ? 'Wyłącz muzykę' : 'Włącz muzykę');
+        if (musicOn) { initAudio(); startMusic(); } else { stopMusic(); }
+      }
+
+      // Efekty dźwiękowe
+      function playSound(type) {
+        if (!audioCtx) return;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        if (type === 'correct') {
+          osc.frequency.setValueAtTime(523.25, audioCtx.currentTime);
+          osc.frequency.setValueAtTime(659.25, audioCtx.currentTime + 0.1);
+          gain.gain.setValueAtTime(0.2, audioCtx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.3);
+        } else {
+          osc.frequency.setValueAtTime(220, audioCtx.currentTime);
+          osc.frequency.setValueAtTime(180, audioCtx.currentTime + 0.15);
+          gain.gain.setValueAtTime(0.2, audioCtx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.3);
+        }
+        osc.start();
+        osc.stop(audioCtx.currentTime + 0.3);
+      }
+
+      // ==================== LOGIKA GRY ====================
+      function startGame() {
+        currentRound = 0;
+        score = 0;
+        answered = false;
+        showScene('game');
+        loadRound();
+        if (musicOn) { initAudio(); startMusic(); }
+      }
+
+      function loadRound() {
+        answered = false;
+        const s = scenarios[currentRound];
+        roundBadge.textContent = `Runda ${currentRound + 1} / ${scenarios.length}`;
+        scoreDisplay.textContent = `Punkty: ${score}`;
+        scenarioContent.innerHTML = `
+          <div class="card-header"><span class="badge">${s.header}</span></div>
+          ${s.content}
+        `;
+        feedbackBox.className = 'feedback';
+        feedbackBox.innerHTML = '';
+        actionsContainer.innerHTML = '';
+        // Przyciski odpowiedzi
+        const btnReal = document.createElement('button');
+        btnReal.className = 'action-btn';
+        btnReal.textContent = '✅ To jest wiarygodne';
+        btnReal.addEventListener('click', () => answer('real'));
+        const btnFake = document.createElement('button');
+        btnFake.className = 'action-btn';
+        btnFake.textContent = '🚫 To jest zmanipulowane / fałszywe';
+        btnFake.addEventListener('click', () => answer('fake'));
+        actionsContainer.appendChild(btnReal);
+        actionsContainer.appendChild(btnFake);
+      }
+
+      function answer(choice) {
+        if (answered) return;
+        answered = true;
+        const s = scenarios[currentRound];
+        const isCorrect = choice === s.correct;
+        if (isCorrect) score++;
+        scoreDisplay.textContent = `Punkty: ${score}`;
+        // Kolorowanie przycisków
+        const buttons = actionsContainer.querySelectorAll('.action-btn');
+        buttons.forEach(btn => {
+          btn.disabled = true;
+          const txt = btn.textContent;
+          if (txt.includes('wiarygodne')) {
+            if (s.correct === 'real') btn.classList.add('correct');
+            else if (s.correct === 'fake') btn.classList.add('wrong');
+          } else {
+            if (s.correct === 'fake') btn.classList.add('correct');
+            else if (s.correct === 'real') btn.classList.add('wrong');
+          }
+        });
+        // Informacja zwrotna
+        feedbackBox.className = `feedback show ${isCorrect ? 'correct' : 'wrong'}`;
+        feedbackBox.innerHTML = `
+          <strong>${isCorrect ? 'Dobrze!' : 'Niestety, to nie tak.'}</strong><br>
+          ${s.explanation}
+          <button class="next-btn" id="nextBtn">${currentRound < scenarios.length - 1 ? 'Następna runda' : 'Zobacz wynik'}</button>
+        `;
+        document.getElementById('nextBtn').addEventListener('click', nextRound);
+        playSound(isCorrect ? 'correct' : 'wrong');
+      }
+
+      function nextRound() {
+        currentRound++;
+        if (currentRound < scenarios.length) {
+          loadRound();
+        } else {
+          endGame();
+        }
+      }
+
+      function endGame() {
+        showScene('end');
+        finalScore.textContent = `${score} / ${scenarios.length}`;
+        let msg = '';
+        if (score === scenarios.length) msg = 'Perfekcyjnie! Jesteś mistrzem cyfrowego bezpieczeństwa.';
+        else if (score >= 7) msg = 'Bardzo dobrze! Potrafisz rozpoznać większość zagrożeń.';
+        else if (score >= 4) msg = 'Nieźle, ale warto poćwiczyć. Pamiętaj o sprawdzaniu źródeł i nieuleganiu emocjom.';
+        else msg = 'To trudny temat. Nie martw się – każdy może się nauczyć. Spróbuj jeszcze raz i czytaj wyjaśnienia.';
+        finalMessage.textContent = msg;
+        stopMusic();
+      }
+
+      function restartGame() {
+        showScene('start');
+        currentRound = 0;
+        score = 0;
+      }
+
+      // ==================== INICJALIZACJA ====================
+      initTheme();
+      document.getElementById('themeToggle').addEventListener('click', toggleTheme);
+      document.getElementById('musicToggle').addEventListener('click', () => { initAudio(); toggleMusic(); });
+      document.getElementById('startBtn').addEventListener('click', () => { initAudio(); startGame(); });
+      document.getElementById('restartBtn').addEventListener('click', restartGame);
+
+      // Autoplay przy pierwszej interakcji
+      document.body.addEventListener('click', function once() {
+        initAudio();
+        if (musicOn) startMusic();
+        document.body.removeEventListener('click', once);
+      }, { once: true });
+    })();
+  </script>
+</body>
+</html>
